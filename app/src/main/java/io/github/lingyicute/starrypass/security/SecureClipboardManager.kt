@@ -75,7 +75,16 @@ class SecureClipboardManager(context: Context) {
      * hides the clipboard preview popup, and schedules automatic clearing after [autoClearSeconds].
      */
     fun copySensitivePassword(label: String, secret: String, autoClearSeconds: Int): Boolean {
+        var digest: ByteArray? = null
         return try {
+            // Hash before touching the clipboard: if hashing fails, the previous clip and
+            // its auto-clear timer must stay intact instead of stranding the new secret.
+            val secretBytes = secret.toByteArray(Charsets.UTF_8)
+            try {
+                digest = Spv2Primitives.sha256(secretBytes)
+            } finally {
+                Spv2Spec.zeroize(secretBytes)
+            }
             val clip = ClipData.newPlainText(label, secret)
             val extras = PersistableBundle().apply {
                 val key = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -95,15 +104,14 @@ class SecureClipboardManager(context: Context) {
             }
             replacedByOther = false
 
-            val secretBytes = secret.toByteArray(Charsets.UTF_8)
-            val digest = Spv2Primitives.sha256(secretBytes)
-            Spv2Spec.zeroize(secretBytes)
             Spv2Spec.zeroize(lastCopiedSha256)
             lastCopiedSha256 = digest
+            digest = null
 
             scheduleAutoClear(autoClearSeconds)
             true
         } catch (_: Throwable) {
+            Spv2Spec.zeroize(digest)
             false
         }
     }
