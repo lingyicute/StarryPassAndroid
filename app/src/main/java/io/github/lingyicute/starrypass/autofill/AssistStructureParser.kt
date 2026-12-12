@@ -242,36 +242,36 @@ internal object AssistStructureParser {
         passwordFields: MutableList<Pair<AutofillId, String?>>,
         editableFields: MutableList<Pair<AutofillId, String?>>
     ) {
-        val rawScheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) node.webScheme else null
-        val activeOrigin = resolveEffectiveOrigin(node.webDomain, rawScheme, inheritedOrigin)
-        if (activeOrigin is NodeOrigin.Verified) {
-            onDomain(activeOrigin.domain)
-        }
-
-        val autofillId = node.autofillId
-        if (autofillId != null && activeOrigin !is NodeOrigin.UntrustedWeb && isFillableTextInput(node)) {
-            val activeDomain = (activeOrigin as? NodeOrigin.Verified)?.domain
-            editableFields.add(autofillId to activeDomain)
-            if (node.isFocused) {
-                onFocusedEditable(autofillId, activeDomain)
+        // Iterative pre-order DFS: deeply nested view or WebView hierarchies can exceed
+        // the call stack, and a StackOverflowError would escape the callers' RuntimeException
+        // handling and crash the autofill service instead of simply offering no fill.
+        val stack = ArrayDeque<Pair<AssistStructure.ViewNode, NodeOrigin>>()
+        stack.addLast(node to inheritedOrigin)
+        while (stack.isNotEmpty()) {
+            val (current, origin) = stack.removeLast()
+            val rawScheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) current.webScheme else null
+            val activeOrigin = resolveEffectiveOrigin(current.webDomain, rawScheme, origin)
+            if (activeOrigin is NodeOrigin.Verified) {
+                onDomain(activeOrigin.domain)
             }
-            if (isPasswordNode(node)) {
-                passwordFields.add(autofillId to activeDomain)
-                onPasswordDomain(activeDomain, node.isFocused)
-            }
-        }
 
-        for (c in 0 until node.childCount) {
-            val child = node.getChildAt(c) ?: continue
-            traverseNode(
-                node = child,
-                inheritedOrigin = activeOrigin,
-                onDomain = onDomain,
-                onFocusedEditable = onFocusedEditable,
-                onPasswordDomain = onPasswordDomain,
-                passwordFields = passwordFields,
-                editableFields = editableFields
-            )
+            val autofillId = current.autofillId
+            if (autofillId != null && activeOrigin !is NodeOrigin.UntrustedWeb && isFillableTextInput(current)) {
+                val activeDomain = (activeOrigin as? NodeOrigin.Verified)?.domain
+                editableFields.add(autofillId to activeDomain)
+                if (current.isFocused) {
+                    onFocusedEditable(autofillId, activeDomain)
+                }
+                if (isPasswordNode(current)) {
+                    passwordFields.add(autofillId to activeDomain)
+                    onPasswordDomain(activeDomain, current.isFocused)
+                }
+            }
+
+            for (c in current.childCount - 1 downTo 0) {
+                val child = current.getChildAt(c) ?: continue
+                stack.addLast(child to activeOrigin)
+            }
         }
     }
 
