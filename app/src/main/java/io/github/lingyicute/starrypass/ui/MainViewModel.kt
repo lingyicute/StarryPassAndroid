@@ -266,8 +266,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun incrementPresetRotation(id: String, onResult: (PresetRotationResult) -> Unit) {
-        launchWrite {
-            val result = prefsRepo.incrementPresetCounter(id)
+        viewModelScope.launch {
+            val result = try {
+                prefsRepo.incrementPresetCounter(id)
+            } catch (_: IOException) {
+                // A failed write must not crash the app, but the caller needs to know the
+                // rotation did not happen instead of waiting for a result that never comes.
+                onResult(PresetRotationResult.Failed)
+                return@launch
+            }
             if (result is PresetRotationResult.Updated) {
                 // If this preset's code is currently active in the generator, sync its policy too!
                 if (Spv2Spec.ecmaTrim(_uiState.value.code) == result.preset.code) {

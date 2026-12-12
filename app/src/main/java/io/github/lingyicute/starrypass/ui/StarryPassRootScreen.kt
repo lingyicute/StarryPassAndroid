@@ -320,6 +320,7 @@ fun StarryPassRootScreen(
                                 )
                                 PresetRotationResult.LimitReached -> activity.getString(R.string.preset_rotation_limit_message)
                                 PresetRotationResult.NotFound -> activity.getString(R.string.preset_rotation_missing)
+                                PresetRotationResult.Failed -> activity.getString(R.string.preset_rotation_failed)
                             }
                             showMessage(message)
                         }

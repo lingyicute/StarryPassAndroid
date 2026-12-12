@@ -45,6 +45,7 @@ sealed interface PresetRotationResult {
     data class Updated(val preset: SitePreset) : PresetRotationResult
     data object LimitReached : PresetRotationResult
     data object NotFound : PresetRotationResult
+    data object Failed : PresetRotationResult
 }
 
 enum class ThemePreference(val storageKey: String) {

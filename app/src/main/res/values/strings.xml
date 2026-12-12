@@ -110,6 +110,7 @@
     <string name="preset_rotation_limit_button">Limit: 9999</string>
     <string name="preset_rotation_limit_message">Rotation limit 9999 reached; the counter was not changed.</string>
     <string name="preset_rotation_missing">This preset no longer exists.</string>
+    <string name="preset_rotation_failed">Rotation failed: the preset was not changed. Please try again.</string>
     <string name="preset_delete_confirm_title">Delete Site Preset?</string>
     <string name="preset_delete_confirm_message">“%1$s” will be removed together with its rotation counter and autofill hints. This cannot be undone.</string>
 
