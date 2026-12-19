@@ -153,13 +153,25 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[Keys.COLORIZE_PASSWORD] = enabled }
     }
 
-    /** Full editor save: explicitly blank metadata must remain clearable. */
+    /** Check the editor snapshot inside the same transaction that writes the changes. */
+    suspend fun savePresetEdit(preset: SitePreset, original: SitePreset?) =
+        savePreset(preset, policyOnly = false) { byId, byCode ->
+            if (byId != original || (byCode != null && byCode.id != original?.id)) {
+                throw IOException("Preset changed while editing")
+            }
+        }
+
+    /** Full replacement: explicitly blank metadata must remain clearable. */
     suspend fun upsertPreset(preset: SitePreset) = savePreset(preset, policyOnly = false)
 
     /** Quick save: retain metadata from the current stored entry, not a stale UI snapshot. */
     suspend fun savePresetPolicy(preset: SitePreset) = savePreset(preset, policyOnly = true)
 
-    private suspend fun savePreset(preset: SitePreset, policyOnly: Boolean) {
+    private suspend fun savePreset(
+        preset: SitePreset,
+        policyOnly: Boolean,
+        validate: (byId: SitePreset?, byCode: SitePreset?) -> Unit = { _, _ -> }
+    ) {
         val cleanCode = Spv2Spec.ecmaTrim(preset.code)
         if (cleanCode.isEmpty()) return
         val cleanId = Spv2Spec.ecmaTrim(preset.id).ifEmpty { UUID.randomUUID().toString() }
@@ -179,6 +191,7 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
             val current = decodePresets(readPresetJson(prefs, requireComplete = true), requireComplete = true).toMutableList()
             val idIdx = current.indexOfFirst { it.id == normalized.id }
             val codeIdx = current.indexOfFirst { it.code == normalized.code }
+            validate(current.getOrNull(idIdx), current.getOrNull(codeIdx))
             // Quick policy save always targets the site code; full editor keeps its own entry and replaces on rename.
             val idx = if (policyOnly) codeIdx else if (idIdx >= 0) idIdx else codeIdx
             if (idx >= 0) {

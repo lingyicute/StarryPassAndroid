@@ -234,7 +234,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val activeCode = Spv2Spec.ecmaTrim(_uiState.value.code)
         val shouldSync = activeCode == cleanCode || activeCode == original?.code
         launchWrite(onFailure) {
-            prefsRepo.upsertPreset(preset)
+            prefsRepo.savePresetEdit(preset, original)
             // A failed edit must not change the generator, nor should a late save switch sites.
             if (shouldSync && Spv2Spec.ecmaTrim(_uiState.value.code) == activeCode) {
                 applyPreset(preset.copy(code = cleanCode))

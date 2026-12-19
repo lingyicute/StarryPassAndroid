@@ -119,6 +119,50 @@ class PreferencesRepositoryTest {
     }
 
     @Test
+    fun `stale editor cannot undo a rotation or recreate a deleted preset`() = runBlocking {
+        val repo = repository()
+        repo.savePresetEdit(SitePreset(code = "example"), original = null)
+        val original = repo.presetsFlow.first().single()
+        val edited = original.copy(alias = "Updated")
+        repo.incrementPresetCounter(original.id)
+        try {
+            repo.savePresetEdit(edited, original)
+            fail("Stale edit overwrote a rotation")
+        } catch (_: IOException) {
+        }
+        assertEquals(2, repo.presetsFlow.first().single().counter)
+
+        repo.deletePreset(original.id)
+        try {
+            repo.savePresetEdit(edited, original)
+            fail("Stale edit recreated a deleted preset")
+        } catch (_: IOException) {
+        }
+        assertEquals(emptyList<SitePreset>(), repo.presetsFlow.first())
+    }
+
+    @Test
+    fun `editor cannot take a newly occupied code but can still rename to a free one`() = runBlocking {
+        val repo = repository()
+        repo.savePresetEdit(SitePreset(code = "alpha"), original = null)
+        val original = repo.presetsFlow.first().single()
+        repo.savePresetPolicy(SitePreset(code = "beta", counter = 42))
+        for (source in listOf(original, null)) {
+            val changed = source?.copy(code = " beta ") ?: SitePreset(code = "beta")
+            try {
+                repo.savePresetEdit(changed, source)
+                fail("Editor replaced a different preset")
+            } catch (_: IOException) {
+            }
+        }
+        repo.savePresetEdit(original.copy(code = "gamma"), original)
+        val saved = repo.presetsFlow.first().associateBy { it.code }
+        assertEquals(setOf("beta", "gamma"), saved.keys)
+        assertEquals(42, saved.getValue("beta").counter)
+        assertEquals(original.id, saved.getValue("gamma").id)
+    }
+
+    @Test
     fun `renaming a preset onto an existing code replaces that entry instead of duplicating it`() = runBlocking {
         val repo = repository()
         val first = SitePreset(code = "alpha", alias = "A")
