@@ -147,7 +147,7 @@ fun GeneratorScreen(
     var counterText by remember(uiState.counter) { mutableStateOf(uiState.counter.toString()) }
     // While the field shows an empty or out-of-range entry, the output still belongs to the
     // previous counter; do not let it be copied or saved as if it matched (autofill parity).
-    val counterTextMatches = counterText.toIntOrNull() == uiState.counter
+    val counterTextMatches = parseRotationCounter(counterText) == uiState.counter
 
     LaunchedEffect(uiState.master.isEmpty()) {
         if (uiState.master.isEmpty()) {
@@ -515,13 +515,8 @@ fun GeneratorScreen(
                                             OutlinedTextField(
                                                 value = counterText,
                                                 onValueChange = { raw ->
-                                                    val digits = raw.filter { it in '0'..'9' }.take(4)
-                                                    counterText = digits
-                                                    digits.toIntOrNull()?.let { parsed ->
-                                                        if (parsed in Spv2Spec.MIN_COUNTER..Spv2Spec.MAX_COUNTER) {
-                                                            onCounterChange(parsed)
-                                                        }
-                                                    }
+                                                    counterText = raw
+                                                    parseRotationCounter(raw)?.let(onCounterChange)
                                                 },
                                                 singleLine = true,
                                                 isError = !counterTextMatches,

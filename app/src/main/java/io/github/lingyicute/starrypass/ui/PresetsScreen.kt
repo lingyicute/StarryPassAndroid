@@ -393,8 +393,7 @@ private fun PresetEditDialog(
     var tier by remember { mutableStateOf(initial?.tier ?: Spv2Tier.STANDARD) }
     var domain by remember { mutableStateOf(initial?.autofillDomain ?: "") }
     var pkg by remember { mutableStateOf(initial?.autofillPackage ?: "") }
-    val parsedCounter = counterText.toIntOrNull()
-    val isCounterValid = parsedCounter != null && parsedCounter in Spv2Spec.MIN_COUNTER..Spv2Spec.MAX_COUNTER
+    val isCounterValid = parseRotationCounter(counterText) == counter
     // Saving under a code that another preset owns replaces that preset, silently discarding its
     // rotation counter; require the user to edit or delete the other entry explicitly instead.
     val trimmedCode = Spv2Spec.ecmaTrim(code)
@@ -474,13 +473,8 @@ private fun PresetEditDialog(
                     OutlinedTextField(
                         value = counterText,
                         onValueChange = { raw ->
-                            val digits = raw.filter { it in '0'..'9' }.take(4)
-                            counterText = digits
-                            digits.toIntOrNull()?.let { parsed ->
-                                if (parsed in Spv2Spec.MIN_COUNTER..Spv2Spec.MAX_COUNTER) {
-                                    counter = parsed
-                                }
-                            }
+                            counterText = raw
+                            parseRotationCounter(raw)?.let { counter = it }
                         },
                         singleLine = true,
                         isError = counterText.isNotEmpty() && !isCounterValid,

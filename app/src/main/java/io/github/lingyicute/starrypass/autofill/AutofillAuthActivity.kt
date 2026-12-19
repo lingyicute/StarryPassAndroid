@@ -119,6 +119,7 @@ import io.github.lingyicute.starrypass.crypto.Spv2Tier
 import io.github.lingyicute.starrypass.data.AppSettings
 import io.github.lingyicute.starrypass.security.ScreenSecurityEffect
 import io.github.lingyicute.starrypass.ui.modeLabelText
+import io.github.lingyicute.starrypass.ui.parseRotationCounter
 import io.github.lingyicute.starrypass.ui.theme.StarryPassTheme
 import io.github.lingyicute.starrypass.ui.tierShortLabelText
 import kotlinx.coroutines.CancellationException
@@ -362,9 +363,7 @@ class AutofillAuthActivity : FragmentActivity() {
             ) {
                 val colorScheme = MaterialTheme.colorScheme
                 val codeReady = Spv2Spec.ecmaTrim(code).isNotEmpty()
-                val parsedCounter = counterText.toIntOrNull()
-                val isCounterValid = parsedCounter != null &&
-                    parsedCounter in Spv2Spec.MIN_COUNTER..Spv2Spec.MAX_COUNTER
+                val isCounterValid = parseRotationCounter(counterText) == counter
                 val canProceed = !busy && codeReady && isCounterValid && (master.isNotEmpty() || bioEnrolled)
 
                 Box(
@@ -747,13 +746,11 @@ class AutofillAuthActivity : FragmentActivity() {
                                                     OutlinedTextField(
                                                         value = counterText,
                                                         onValueChange = { raw ->
-                                                            val digits = raw.filter { it in '0'..'9' }.take(4)
-                                                            counterText = digits
-                                                            digits.toIntOrNull()?.let { parsed ->
-                                                                if (parsed in Spv2Spec.MIN_COUNTER..Spv2Spec.MAX_COUNTER && parsed != counter) {
-                                                                    cancelInFlightDerive()
-                                                                    counter = parsed
-                                                                }
+                                                            counterText = raw
+                                                            val parsed = parseRotationCounter(raw)
+                                                            if (parsed != counter) {
+                                                                cancelInFlightDerive()
+                                                                if (parsed != null) counter = parsed
                                                             }
                                                         },
                                                         singleLine = true,
