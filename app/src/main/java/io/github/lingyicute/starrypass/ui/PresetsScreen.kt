@@ -84,7 +84,7 @@ import kotlin.math.roundToInt
 fun PresetsScreen(
     presets: List<SitePreset>,
     onUsePreset: (SitePreset) -> Unit,
-    onUpsertPreset: (SitePreset) -> Unit,
+    onUpsertPreset: (SitePreset, SitePreset?) -> Unit,
     onRotatePreset: (SitePreset) -> Unit,
     onDeletePreset: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -344,7 +344,7 @@ fun PresetsScreen(
             existingPresets = presets,
             onDismiss = { showEditDialog = false },
             onConfirm = { updated ->
-                onUpsertPreset(updated)
+                onUpsertPreset(updated, editingPreset)
                 showEditDialog = false
             }
         )

@@ -122,6 +122,8 @@ fun StarryPassRootScreen(
     val copiedMsg = stringResource(R.string.clipboard_copied_snackbar)
     val copyFailedMsg = stringResource(R.string.clipboard_copy_failed)
     val presetSavedMsg = stringResource(R.string.preset_saved_toast)
+    val presetWriteFailedMsg = stringResource(R.string.preset_write_failed)
+    val onPresetWriteFailed = { showMessage(presetWriteFailedMsg) }
     val clipboardClearedMsg = stringResource(R.string.clipboard_cleared_toast)
     val bioEnrolledMsg = stringResource(R.string.biometric_enrolled_toast)
     val bioRevokedMsg = stringResource(R.string.biometric_revoked_toast)
@@ -289,7 +291,7 @@ fun StarryPassRootScreen(
                     onToggleMaskOutput = viewModel::toggleMaskOutput,
                     onApplyPreset = viewModel::applyPreset,
                     onSaveCurrentAsPreset = {
-                        viewModel.saveCurrentAsPreset {
+                        viewModel.saveCurrentAsPreset(onPresetWriteFailed) {
                             showMessage(presetSavedMsg)
                         }
                     },
@@ -311,7 +313,9 @@ fun StarryPassRootScreen(
                         viewModel.applyPreset(preset)
                         selectedTab = 0
                     },
-                    onUpsertPreset = viewModel::upsertPreset,
+                    onUpsertPreset = { preset, original ->
+                        viewModel.upsertPreset(preset, original, onPresetWriteFailed)
+                    },
                     onRotatePreset = { preset ->
                         viewModel.incrementPresetRotation(preset.id) { result ->
                             val message = when (result) {
@@ -325,7 +329,7 @@ fun StarryPassRootScreen(
                             showMessage(message)
                         }
                     },
-                    onDeletePreset = viewModel::deletePreset,
+                    onDeletePreset = { id -> viewModel.deletePreset(id, onPresetWriteFailed) },
                     modifier = Modifier.padding(innerPadding)
                 )
 

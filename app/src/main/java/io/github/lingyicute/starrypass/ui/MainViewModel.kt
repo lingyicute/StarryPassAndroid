@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -204,65 +203,47 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // A failed write (e.g. disk full) must not crash the app; the stored value stays unchanged.
-    private fun launchWrite(block: suspend () -> Unit) = viewModelScope.launch {
+    private fun launchWrite(onFailure: () -> Unit = {}, block: suspend () -> Unit) = viewModelScope.launch {
         try {
             block()
         } catch (_: IOException) {
+            onFailure()
         }
     }
 
-    fun saveCurrentAsPreset(onSaved: () -> Unit) {
+    fun saveCurrentAsPreset(onFailure: () -> Unit, onSaved: () -> Unit) {
         val s = _uiState.value
         val trimmedCode = Spv2Spec.ecmaTrim(s.code)
         if (trimmedCode.isEmpty()) return
-        launchWrite {
-            prefsRepo.savePresetPolicy(
-                SitePreset(
-                    code = trimmedCode,
-                    modeKey = s.mode.key,
-                    length = s.length,
-                    counter = s.counter,
-                    tierKey = s.tier.key
-                )
-            )
+        val preset = SitePreset(
+            code = trimmedCode,
+            modeKey = s.mode.key,
+            length = s.length,
+            counter = s.counter,
+            tierKey = s.tier.key
+        )
+        launchWrite(onFailure) {
+            prefsRepo.savePresetPolicy(preset)
             onSaved()
         }
     }
 
-    fun upsertPreset(preset: SitePreset) {
+    fun upsertPreset(preset: SitePreset, original: SitePreset?, onFailure: () -> Unit) {
         val cleanCode = Spv2Spec.ecmaTrim(preset.code)
         if (cleanCode.isEmpty()) return
-        fun syncGeneratorPolicy() {
-            derivation.updateInputs(debounceMs = 0L) {
-                it.copy(
-                    code = cleanCode,
-                    mode = preset.mode,
-                    length = Spv2Spec.clampLength(preset.length),
-                    counter = Spv2Spec.clampCounter(preset.counter),
-                    tier = preset.tier
-                )
-            }
-        }
-        val cleanId = Spv2Spec.ecmaTrim(preset.id)
-        val previousCode = presetsState.value.firstOrNull { it.id == cleanId }?.code
         val activeCode = Spv2Spec.ecmaTrim(_uiState.value.code)
-        val synced = activeCode == cleanCode || (previousCode != null && activeCode == previousCode)
-        if (synced) {
-            syncGeneratorPolicy()
-        }
-        launchWrite {
-            if (!synced) {
-                val storedCode = prefsRepo.presetsFlow.first().firstOrNull { it.id == cleanId }?.code
-                if (storedCode != null && Spv2Spec.ecmaTrim(_uiState.value.code) == storedCode) {
-                    syncGeneratorPolicy()
-                }
-            }
+        val shouldSync = activeCode == cleanCode || activeCode == original?.code
+        launchWrite(onFailure) {
             prefsRepo.upsertPreset(preset)
+            // A failed edit must not change the generator, nor should a late save switch sites.
+            if (shouldSync && Spv2Spec.ecmaTrim(_uiState.value.code) == activeCode) {
+                applyPreset(preset.copy(code = cleanCode))
+            }
         }
     }
 
-    fun deletePreset(id: String) {
-        launchWrite { prefsRepo.deletePreset(id) }
+    fun deletePreset(id: String, onFailure: () -> Unit) {
+        launchWrite(onFailure) { prefsRepo.deletePreset(id) }
     }
 
     fun incrementPresetRotation(id: String, onResult: (PresetRotationResult) -> Unit) {
