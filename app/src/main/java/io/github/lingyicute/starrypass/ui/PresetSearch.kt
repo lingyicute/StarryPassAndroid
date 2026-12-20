@@ -6,7 +6,9 @@ import java.net.IDN
 import java.text.Normalizer
 import java.util.Locale
 
-private fun String.searchKey(): String = Normalizer.normalize(this, Normalizer.Form.NFC).lowercase(Locale.ROOT)
+// A query can end at a sigma that is not word-final in the indexed field.
+private fun String.searchKey(): String =
+    Normalizer.normalize(this, Normalizer.Form.NFC).lowercase(Locale.ROOT).replace('ς', 'σ')
 
 internal class PresetSearch(private val presets: List<SitePreset>) {
     // Opening the tab without searching should not build an index.

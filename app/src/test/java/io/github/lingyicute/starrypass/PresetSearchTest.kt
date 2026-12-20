@@ -17,6 +17,18 @@ class PresetSearchTest {
     private val search = PresetSearch(presets)
 
     @Test
+    fun `Greek sigma matches across word and query boundaries`() {
+        val first = SitePreset(code = "ΟΣΑ")
+        val second = SitePreset(code = "ος")
+        val sites = listOf(first, second)
+        val index = PresetSearch(sites)
+
+        for (query in listOf("ΟΣ", "οσ", "ος")) {
+            assertEquals(query, sites, index.filter(query))
+        }
+    }
+
+    @Test
     fun `queries are independent and new lists use updated metadata`() {
         assertEquals(emptyList<SitePreset>(), search.filter("missing"))
         assertEquals(listOf(site), search.filter("bü"))
