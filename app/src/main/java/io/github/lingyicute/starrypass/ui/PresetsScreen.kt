@@ -386,9 +386,13 @@ private fun PresetEditDialog(
     val isCounterValid = parseRotationCounter(counterText) == counter
     // Saving under a code that another preset owns replaces that preset, silently discarding its
     // rotation counter; require the user to edit or delete the other entry explicitly instead.
-    val trimmedCode = Spv2Spec.ecmaTrim(code)
-    val isCodeTaken = trimmedCode.isNotEmpty() &&
-        existingPresets.any { it.code == trimmedCode && it.id != initial?.id }
+    val trimmedCode = remember(code) { Spv2Spec.ecmaTrim(code) }
+    val isCodeTaken = remember(existingPresets, trimmedCode, initial?.id) {
+        trimmedCode.isNotEmpty() && existingPresets.any { it.code == trimmedCode && it.id != initial?.id }
+    }
+    val trimmedDomain = remember(domain) { Spv2Spec.ecmaTrim(domain) }
+    val normalizedDomain = remember(trimmedDomain) { PreferencesRepository.normalizeDomain(trimmedDomain) }
+    val isDomainInvalid = trimmedDomain.isNotEmpty() && normalizedDomain.isEmpty()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -506,8 +510,7 @@ private fun PresetEditDialog(
                     value = domain,
                     onValueChange = { domain = it },
                     singleLine = true,
-                    isError = Spv2Spec.ecmaTrim(domain).isNotEmpty() &&
-                        PreferencesRepository.normalizeDomain(domain).isEmpty(),
+                    isError = isDomainInvalid,
                     label = { Text(stringResource(R.string.preset_field_domain)) },
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None,
@@ -529,9 +532,6 @@ private fun PresetEditDialog(
             }
         },
         confirmButton = {
-            val trimmedDomain = Spv2Spec.ecmaTrim(domain)
-            val normalizedDomain = PreferencesRepository.normalizeDomain(trimmedDomain)
-            val isDomainInvalid = trimmedDomain.isNotEmpty() && normalizedDomain.isEmpty()
             Button(
                 enabled = trimmedCode.isNotEmpty() && !isCodeTaken && !isDomainInvalid && isCounterValid,
                 onClick = {
