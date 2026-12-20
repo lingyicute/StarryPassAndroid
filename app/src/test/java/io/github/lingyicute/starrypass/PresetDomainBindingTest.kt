@@ -32,6 +32,17 @@ class PresetDomainBindingTest {
     }
 
     @Test
+    fun `mixed Unicode and Punycode labels round trip independently`() = runBlocking {
+        val repo = repository()
+        val host = "xn--caf-dma.xn--mnchen-3ya.de"
+        repo.upsertPreset(SitePreset(id = "mixed", code = "work", autofillDomain = "café.xn--mnchen-3ya.de"))
+        assertEquals(host, repo.presetsFlow.first().single().autofillDomain)
+        assertEquals("mixed", repo.findMatchingPreset("xn--caf-dma.münchen.de", null)?.id)
+        assertEquals("mixed", repo.findMatchingPreset(host, null)?.id)
+        assertEquals("", PreferencesRepository.normalizeDomain("straße.xn--mnchen-3ya.de"))
+    }
+
+    @Test
     fun `invalid legacy domain bindings do not become unbound code guesses`() = runBlocking {
         val repo = repository(
             """[{"id":"legacy","code":"example","autofillDomain":" old_site.com "}]"""

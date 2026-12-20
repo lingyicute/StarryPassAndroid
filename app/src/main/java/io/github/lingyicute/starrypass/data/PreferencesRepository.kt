@@ -607,15 +607,18 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
             if (s.isEmpty() || s == "*" || (!s.startsWith("[") && s.contains(".."))) return ""
             if (s.any { it <= ' ' || Spv2Spec.ecmaTrim(it.toString()).isEmpty() }) return ""
             if (s.any { it.code >= 0x80 }) {
-                // Browsers report internationalised hosts in ASCII (punycode) form. Refuse names
-                // that IDNA2003 maps to different characters (ß -> ss), i.e. to another host.
-                val ascii = try {
-                    IDN.toASCII(s, IDN.ALLOW_UNASSIGNED)
-                } catch (_: IllegalArgumentException) {
-                    return ""
-                }
-                if (IDN.toUnicode(ascii, IDN.ALLOW_UNASSIGNED) != s) return ""
-                s = ascii
+                // Decoding the whole host also expands labels already supplied as Punycode.
+                // Check only Unicode labels for lossy IDNA mappings (e.g. ß -> ss).
+                s = s.split('.').map { label ->
+                    if (label.all { it.code < 0x80 }) return@map label
+                    val ascii = try {
+                        IDN.toASCII(label, IDN.ALLOW_UNASSIGNED)
+                    } catch (_: IllegalArgumentException) {
+                        return ""
+                    }
+                    if (IDN.toUnicode(ascii, IDN.ALLOW_UNASSIGNED) != label) return ""
+                    ascii
+                }.joinToString(".")
             }
             if (!s.startsWith("[")) {
                 if (s.indexOfAny(charArrayOf('[', ']', '*')) >= 0) return ""
