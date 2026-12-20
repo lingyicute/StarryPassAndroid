@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -94,6 +95,7 @@ fun PresetsScreen(
     var showEditDialog by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<SitePreset?>(null) }
 
+    val listState = rememberLazyListState()
     val search = remember(presets) { PresetSearch(presets) }
     val filtered = remember(search, searchQuery) {
         search.filter(searchQuery)
@@ -145,7 +147,13 @@ fun PresetsScreen(
             if (presets.isNotEmpty() || searchQuery.isNotEmpty()) {
                 OutlinedTextField(
                     value = searchQuery,
-                    onValueChange = { searchQuery = it },
+                    onValueChange = { query ->
+                        if (query != searchQuery) {
+                            searchQuery = query
+                            // Don't anchor new results to a previously visible preset ID.
+                            listState.requestScrollToItem(0)
+                        }
+                    },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     placeholder = { Text(stringResource(R.string.presets_search_hint)) },
@@ -200,6 +208,7 @@ fun PresetsScreen(
                 }
             } else {
                 LazyColumn(
+                    state = listState,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(bottom = 24.dp),
                     modifier = Modifier.fillMaxSize()
