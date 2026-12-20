@@ -240,13 +240,13 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
         return result
     }
 
-    suspend fun deletePreset(presetId: String) {
-        val cleanId = Spv2Spec.ecmaTrim(presetId)
-        if (cleanId.isEmpty()) return
+    suspend fun deletePreset(original: SitePreset) {
         dataStore.edit { prefs ->
             val current = decodePresets(readPresetJson(prefs, requireComplete = true), requireComplete = true)
-                .filterNot { it.id == cleanId }
-            prefs[Keys.SITE_PRESETS_JSON] = json.encodeToString(current)
+            // A rotation or rename can finish while the confirmation dialog is open.
+            val stored = current.firstOrNull { it.id == original.id } ?: return@edit
+            if (stored != original) throw IOException("Preset changed before deletion")
+            prefs[Keys.SITE_PRESETS_JSON] = json.encodeToString(current - stored)
         }
     }
 

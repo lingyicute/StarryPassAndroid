@@ -242,8 +242,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun deletePreset(id: String, onFailure: () -> Unit) {
-        launchWrite(onFailure) { prefsRepo.deletePreset(id) }
+    fun deletePreset(preset: SitePreset, onFailure: () -> Unit) {
+        launchWrite(onFailure) { prefsRepo.deletePreset(preset) }
     }
 
     fun incrementPresetRotation(id: String, onResult: (PresetRotationResult) -> Unit) {

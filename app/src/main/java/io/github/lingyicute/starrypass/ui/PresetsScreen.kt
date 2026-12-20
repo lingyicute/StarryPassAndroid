@@ -86,7 +86,7 @@ fun PresetsScreen(
     onUsePreset: (SitePreset) -> Unit,
     onUpsertPreset: (SitePreset, SitePreset?) -> Unit,
     onRotatePreset: (SitePreset) -> Unit,
-    onDeletePreset: (String) -> Unit,
+    onDeletePreset: (SitePreset) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -359,7 +359,7 @@ fun PresetsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        onDeletePreset(target.id)
+                        onDeletePreset(target)
                         pendingDelete = null
                     }
                 ) {

@@ -119,6 +119,29 @@ class PreferencesRepositoryTest {
     }
 
     @Test
+    fun `delete confirmation cannot discard a later rotation or rename`() = runBlocking {
+        val repo = repository()
+        repo.upsertPreset(SitePreset(code = "alpha"))
+        val original = repo.presetsFlow.first().single()
+        repo.incrementPresetCounter(original.id)
+        val rotated = repo.presetsFlow.first().single()
+        for (stale in listOf(original, rotated)) {
+            if (stale == rotated) repo.savePresetEdit(rotated.copy(code = "beta"), rotated)
+            val current = repo.presetsFlow.first().single()
+            try {
+                repo.deletePreset(stale)
+                fail("Stale confirmation deleted a changed preset")
+            } catch (_: IOException) {
+                assertEquals(current, repo.presetsFlow.first().single())
+            }
+        }
+        val confirmed = repo.presetsFlow.first().single()
+        repo.upsertPreset(SitePreset(code = "other"))
+        repo.deletePreset(confirmed)
+        assertEquals("other", repo.presetsFlow.first().single().code)
+    }
+
+    @Test
     fun `stale editor cannot undo a rotation or recreate a deleted preset`() = runBlocking {
         val repo = repository()
         repo.savePresetEdit(SitePreset(code = "example"), original = null)
@@ -132,7 +155,7 @@ class PreferencesRepositoryTest {
         }
         assertEquals(2, repo.presetsFlow.first().single().counter)
 
-        repo.deletePreset(original.id)
+        repo.deletePreset(repo.presetsFlow.first().single())
         try {
             repo.savePresetEdit(edited, original)
             fail("Stale edit recreated a deleted preset")

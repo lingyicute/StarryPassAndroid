@@ -39,7 +39,7 @@ class PresetCorruptionTest {
             { it.upsertPreset(SitePreset(code = "new")) },
             { it.savePresetPolicy(SitePreset(code = "alpha", counter = 99)) },
             { it.incrementPresetCounter("a") },
-            { it.deletePreset("a") }
+            { it.deletePreset(SitePreset(id = "a", code = "alpha", counter = 42, updatedAtEpochMs = 0L)) }
         )
         for ((index, raw) in samples.withIndex()) {
             val file = temporaryFolder.newFile("corrupt-$index.preferences_pb")

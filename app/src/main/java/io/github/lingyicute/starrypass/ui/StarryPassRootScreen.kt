@@ -329,7 +329,7 @@ fun StarryPassRootScreen(
                             showMessage(message)
                         }
                     },
-                    onDeletePreset = { id -> viewModel.deletePreset(id, onPresetWriteFailed) },
+                    onDeletePreset = { preset -> viewModel.deletePreset(preset, onPresetWriteFailed) },
                     modifier = Modifier.padding(innerPadding)
                 )
 

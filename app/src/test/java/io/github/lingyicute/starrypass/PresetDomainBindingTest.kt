@@ -48,7 +48,7 @@ class PresetDomainBindingTest {
         repo.savePresetPolicy(SitePreset(code = "example.com", counter = 5))
         repo.incrementPresetCounter("legacy")
         repo.upsertPreset(SitePreset(id = "other", code = "other"))
-        repo.deletePreset("other")
+        repo.deletePreset(repo.presetsFlow.first().single { it.id == "other" })
         val saved = repo.presetsFlow.first().single()
         assertEquals(6, saved.counter)
         assertEquals("http:", saved.autofillDomain)

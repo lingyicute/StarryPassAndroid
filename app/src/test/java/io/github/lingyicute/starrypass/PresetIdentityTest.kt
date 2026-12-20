@@ -56,7 +56,7 @@ class PresetIdentityTest {
     @Test
     fun `preset with missing id can be deleted using its displayed id`() = runBlocking {
         val repo = repository("""[{"code":"alpha"}]""")
-        repo.deletePreset(repo.presetsFlow.first().single().id)
+        repo.deletePreset(repo.presetsFlow.first().single())
         assertEquals(emptyList<SitePreset>(), repo.presetsFlow.first())
     }
 
