@@ -60,7 +60,7 @@ object Spv2Spec {
         return if (start == 0 && end == input.length) input else input.substring(start, end)
     }
 
-    private fun isEcmaWhitespace(ch: Char): Boolean = when (ch.code) {
+    internal fun isEcmaWhitespace(ch: Char): Boolean = when (ch.code) {
         0x0009, 0x000A, 0x000B, 0x000C, 0x000D, 0x0020, 0x00A0,
         0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF -> true
         in 0x2000..0x200A -> true

@@ -14,6 +14,16 @@ import javax.xml.parsers.DocumentBuilderFactory
 class DomainSuggestionTest {
 
     @Test
+    fun `nested URL wrappers and cookie prefixes preserve host validation`() {
+        val prefix = "view-source:\uFEFFblob:\u3000".repeat(512)
+        val cookies = ".*..".repeat(512)
+        assertEquals("example.com", PreferencesRepository.normalizeDomain("${prefix}https://${cookies}example.com/path"))
+        assertEquals("", PreferencesRepository.normalizeDomain("${prefix}about:blank"))
+        assertEquals("", PreferencesRepository.normalizeDomain("${cookies}[::1]"))
+        assertEquals("", PreferencesRepository.normalizeDomain("bad\uFEFFhost.com"))
+    }
+
+    @Test
     fun `extracts clean site codes from domains and Android package names`() {
         assertEquals("github", PreferencesRepository.suggestCodeFromContext("https://github.com/login", null))
         assertEquals("github", PreferencesRepository.suggestCodeFromContext("accounts.github.com", null))

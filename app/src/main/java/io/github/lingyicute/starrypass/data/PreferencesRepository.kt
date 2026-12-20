@@ -466,7 +466,12 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
         )
 
         private val IPV4_ADDRESS = Regex("^\\d{1,3}(\\.\\d{1,3}){3}$")
-        private val WRAPPER_SCHEME_PREFIX = Regex("^(?:blob|view-source):")
+        private fun wrapperLengthAt(text: String, start: Int): Int = when {
+            text.startsWith("blob:", start) -> "blob:".length
+            text.startsWith("view-source:", start) -> "view-source:".length
+            else -> 0
+        }
+
         private val SCHEME_PREFIX = Regex("^[a-z][a-z0-9+.-]*://")
         // Opaque and local/non-network URIs carry no network host; without this, `tel:12345` reads as
         // host:port, `mailto:a@evil.com` / `cid:x@evil.com` as `evil.com`, and `content://` as a host.
@@ -536,7 +541,7 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
             if (trimmed.isEmpty()) return ""
             // A scheme-less site code containing '/', '\', '?', '#', or '@' (e.g. `github.com/token`
             // or `alice@example.com`) is a purpose-qualified code, not a bare domain.
-            if (!WRAPPER_SCHEME_PREFIX.containsMatchIn(trimmed) &&
+            if (wrapperLengthAt(trimmed, 0) == 0 &&
                 !SCHEME_PREFIX.containsMatchIn(trimmed) &&
                 !trimmed.startsWith("//") &&
                 trimmed.indexOfAny(charArrayOf('/', '\\', '?', '#', '@')) >= 0
@@ -547,10 +552,18 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
         }
 
         fun normalizeDomain(raw: String): String {
-            var s = Normalizer.normalize(Spv2Spec.ecmaTrim(raw), Normalizer.Form.NFC).lowercase(Locale.ROOT)
-            while (WRAPPER_SCHEME_PREFIX.containsMatchIn(s)) {
-                s = Spv2Spec.ecmaTrim(s.replaceFirst(WRAPPER_SCHEME_PREFIX, ""))
+            val trimmed = Spv2Spec.ecmaTrim(raw)
+            if (trimmed.isEmpty()) return ""
+            val input = Normalizer.normalize(trimmed, Normalizer.Form.NFC).lowercase(Locale.ROOT)
+            // Advance over nested wrappers without copying the remaining URL at each step.
+            var start = 0
+            while (true) {
+                val length = wrapperLengthAt(input, start)
+                if (length == 0) break
+                start += length
+                while (start < input.length && Spv2Spec.isEcmaWhitespace(input[start])) start++
             }
+            var s = input.substring(start)
             if (NON_NETWORK_URI.containsMatchIn(s)) return ""
             val hasAuthorityPrefix = SCHEME_PREFIX.containsMatchIn(s) || s.startsWith("//")
             if (!hasAuthorityPrefix && (s.startsWith("http:") || s.startsWith("https:"))) return ""
@@ -597,15 +610,21 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
             }
             // Cookie-style entries (`.example.com`, `*.example.com`) already match by suffix.
             val bracketValidated = s.startsWith("[")
-            while (s.startsWith(".") || s.startsWith("*.")) {
-                s = s.removePrefix("*.").trimStart('.')
+            var hostStart = 0
+            while (hostStart < s.length) {
+                when {
+                    s[hostStart] == '.' -> hostStart++
+                    s.startsWith("*.", hostStart) -> hostStart += 2
+                    else -> break
+                }
             }
+            s = s.substring(hostStart)
             // A bracket exposed only by stripping the prefix never went through the IPv6 check above.
             if (s.startsWith("[") && !bracketValidated) return ""
             if (s == "www." || s.startsWith("www..")) return ""
             if (s.endsWith('.')) s = s.dropLast(1)
             if (s.isEmpty() || s == "*" || (!s.startsWith("[") && s.contains(".."))) return ""
-            if (s.any { it <= ' ' || Spv2Spec.ecmaTrim(it.toString()).isEmpty() }) return ""
+            if (s.any { it <= ' ' || Spv2Spec.isEcmaWhitespace(it) }) return ""
             if (s.any { it.code >= 0x80 }) {
                 // Decoding the whole host also expands labels already supplied as Punycode.
                 // Check only Unicode labels for lossy IDNA mappings (e.g. ß -> ss).
