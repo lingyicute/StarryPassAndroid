@@ -76,7 +76,6 @@ import io.github.lingyicute.starrypass.crypto.Spv2Spec
 import io.github.lingyicute.starrypass.crypto.Spv2Tier
 import io.github.lingyicute.starrypass.data.PreferencesRepository
 import io.github.lingyicute.starrypass.data.SitePreset
-import java.util.Locale
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -96,17 +95,7 @@ fun PresetsScreen(
     var pendingDelete by remember { mutableStateOf<SitePreset?>(null) }
 
     val filtered = remember(presets, searchQuery) {
-        val q = Spv2Spec.ecmaTrim(searchQuery).lowercase(Locale.ROOT)
-        if (q.isEmpty()) {
-            presets
-        } else {
-            presets.filter {
-                it.code.lowercase(Locale.ROOT).contains(q) ||
-                    it.alias.lowercase(Locale.ROOT).contains(q) ||
-                    it.autofillDomain.lowercase(Locale.ROOT).contains(q) ||
-                    it.autofillPackage.lowercase(Locale.ROOT).contains(q)
-            }
-        }
+        filterPresets(presets, searchQuery)
     }
 
     Box(
