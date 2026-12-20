@@ -94,8 +94,9 @@ fun PresetsScreen(
     var showEditDialog by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<SitePreset?>(null) }
 
-    val filtered = remember(presets, searchQuery) {
-        filterPresets(presets, searchQuery)
+    val search = remember(presets) { PresetSearch(presets) }
+    val filtered = remember(search, searchQuery) {
+        search.filter(searchQuery)
     }
 
     Box(

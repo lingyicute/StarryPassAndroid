@@ -8,14 +8,25 @@ import java.util.Locale
 
 private fun String.searchKey(): String = Normalizer.normalize(this, Normalizer.Form.NFC).lowercase(Locale.ROOT)
 
-internal fun filterPresets(presets: List<SitePreset>, query: String): List<SitePreset> {
-    val key = Spv2Spec.ecmaTrim(query).searchKey()
-    if (key.isEmpty()) return presets
-    return presets.filter { preset ->
-        val domain = preset.autofillDomain.searchKey()
-        preset.code.searchKey().contains(key) || preset.alias.searchKey().contains(key) ||
-            preset.autofillPackage.searchKey().contains(key) || domain.contains(key) ||
-            // The stored ASCII host stays authoritative; decode only for local search.
-            (domain.contains("xn--") && IDN.toUnicode(domain).searchKey().contains(key))
+internal class PresetSearch(private val presets: List<SitePreset>) {
+    // Opening the tab without searching should not build an index.
+    private val entries by lazy(LazyThreadSafetyMode.NONE) { presets.map(::Entry) }
+
+    fun filter(query: String): List<SitePreset> {
+        val key = Spv2Spec.ecmaTrim(query).searchKey()
+        if (key.isEmpty()) return presets
+        return entries.mapNotNull { if (it.matches(key)) it.preset else null }
+    }
+
+    private class Entry(val preset: SitePreset) {
+        private val code = preset.code.searchKey()
+        private val alias = preset.alias.searchKey()
+        private val pkg = preset.autofillPackage.searchKey()
+        private val domain = preset.autofillDomain.searchKey()
+        // The stored ASCII host stays authoritative; decode only for local search.
+        private val unicodeDomain = if (domain.contains("xn--")) IDN.toUnicode(domain).searchKey() else ""
+
+        fun matches(key: String): Boolean = key in code || key in alias || key in pkg ||
+            key in domain || key in unicodeDomain
     }
 }
