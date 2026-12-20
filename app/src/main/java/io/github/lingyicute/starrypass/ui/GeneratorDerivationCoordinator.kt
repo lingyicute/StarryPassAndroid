@@ -48,21 +48,24 @@ internal class GeneratorDerivationCoordinator(
     private fun canonicalCode(code: String): String =
         Normalizer.normalize(Spv2Spec.ecmaTrim(code), Normalizer.Form.NFC)
 
+    // Policy-only copies share both strings. Avoid normalizing them on every slider event.
+    private fun sameTextInputs(a: GeneratorUiState, b: GeneratorUiState): Boolean =
+        (a.master === b.master || canonicalMaster(a.master) == canonicalMaster(b.master)) &&
+            (a.code === b.code || canonicalCode(a.code) == canonicalCode(b.code))
+
     private fun sameDeriveInputs(a: GeneratorUiState, b: GeneratorUiState): Boolean =
-        canonicalMaster(a.master) == canonicalMaster(b.master) &&
-            canonicalCode(a.code) == canonicalCode(b.code) &&
-            a.length == b.length &&
+        a.length == b.length &&
             a.mode == b.mode &&
             a.counter == b.counter &&
-            a.tier == b.tier
+            a.tier == b.tier &&
+            sameTextInputs(a, b)
 
     private fun sameStrengthInputs(a: GeneratorUiState, b: GeneratorUiState): Boolean =
-        canonicalMaster(a.master) == canonicalMaster(b.master) &&
-            canonicalCode(a.code) == canonicalCode(b.code) &&
-            a.tier == b.tier &&
+        a.tier == b.tier &&
             a.mode == b.mode &&
             // The output space bounds the verdict, so every length change can alter the estimate.
-            Spv2Spec.clampLength(a.length) == Spv2Spec.clampLength(b.length)
+            Spv2Spec.clampLength(a.length) == Spv2Spec.clampLength(b.length) &&
+            sameTextInputs(a, b)
 
     fun updateInputs(debounceMs: Long, change: (GeneratorUiState) -> GeneratorUiState) {
         val current = state.value

@@ -162,6 +162,27 @@ class GeneratorDerivationCoordinatorTest {
     }
 
     @Test
+    fun `equivalent text retains the result but master whitespace invalidates it`() = runTest {
+        val state = MutableStateFlow(GeneratorUiState(master = "café", code = "é", derivedPassword = "old"))
+        val coordinator = GeneratorDerivationCoordinator(
+            scope = this,
+            state = state,
+            derive = { DeriveResult("new", false, 1) },
+            isSelfTestVerified = { true }
+        )
+
+        coordinator.updateInputs(0) { it.copy(master = "cafe\u0301", code = "\uFEFFe\u0301 ") }
+        runCurrent()
+        assertEquals("old", state.value.derivedPassword)
+        assertEquals("\uFEFFe\u0301 ", state.value.code)
+
+        coordinator.updateInputs(0) { it.copy(master = "café ") }
+        assertNull(state.value.derivedPassword)
+        runCurrent()
+        assertEquals("new", state.value.derivedPassword)
+    }
+
+    @Test
     fun `strength estimate is reused when only the counter changes`() = runTest {
         val state = MutableStateFlow(GeneratorUiState(master = "Tr0ub4dor&3-xyz!Qw", code = "site"))
         val coordinator = GeneratorDerivationCoordinator(
