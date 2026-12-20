@@ -17,11 +17,13 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import io.github.lingyicute.starrypass.crypto.Spv2Spec
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -127,7 +129,23 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
     val presetsFlow: Flow<List<SitePreset>> = safeData
         .map { prefs -> readPresetJson(prefs) }
         .distinctUntilChanged()
-        .map { raw -> decodePresets(raw).sortedByDescending { it.updatedAtEpochMs } }
+        .map { raw ->
+            withContext(Dispatchers.Default) {
+                decodePresets(raw).sortedByDescending { it.updatedAtEpochMs }
+            }
+        }
+
+    // DataStore runs the transform in the caller's context, often the UI thread.
+    // Keep the full read-modify-write in one transaction; null means no change.
+    private suspend fun editPresets(transform: (MutableList<SitePreset>) -> List<SitePreset>?) {
+        dataStore.edit { prefs ->
+            withContext(Dispatchers.Default) {
+                val raw = readPresetJson(prefs, requireComplete = true)
+                val current = decodePresets(raw, requireComplete = true).toMutableList()
+                transform(current)?.let { prefs[Keys.SITE_PRESETS_JSON] = json.encodeToString(it) }
+            }
+        }
+    }
 
     suspend fun setTheme(theme: ThemePreference) {
         dataStore.edit { it[Keys.THEME] = theme.storageKey }
@@ -187,8 +205,7 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
             autofillPackage = Spv2Spec.ecmaTrim(preset.autofillPackage),
             updatedAtEpochMs = System.currentTimeMillis()
         )
-        dataStore.edit { prefs ->
-            val current = decodePresets(readPresetJson(prefs, requireComplete = true), requireComplete = true).toMutableList()
+        editPresets { current ->
             val idIdx = current.indexOfFirst { it.id == normalized.id }
             val codeIdx = current.indexOfFirst { it.code == normalized.code }
             validate(current.getOrNull(idIdx), current.getOrNull(codeIdx))
@@ -211,7 +228,7 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
                 val entry = if (idIdx >= 0) normalized.copy(id = UUID.randomUUID().toString()) else normalized
                 current.add(0, entry)
             }
-            prefs[Keys.SITE_PRESETS_JSON] = json.encodeToString(current)
+            current
         }
     }
 
@@ -219,34 +236,33 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val cleanId = Spv2Spec.ecmaTrim(presetId)
         if (cleanId.isEmpty()) return PresetRotationResult.NotFound
         var result: PresetRotationResult = PresetRotationResult.NotFound
-        dataStore.edit { prefs ->
-            val current = decodePresets(readPresetJson(prefs, requireComplete = true), requireComplete = true).toMutableList()
+        editPresets { current ->
             val idx = current.indexOfFirst { it.id == cleanId }
-            if (idx >= 0) {
-                val item = current[idx]
-                if (item.counter >= Spv2Spec.MAX_COUNTER) {
-                    result = PresetRotationResult.LimitReached
-                } else {
-                    val next = item.copy(
-                        counter = Spv2Spec.clampCounter(item.counter + 1),
-                        updatedAtEpochMs = System.currentTimeMillis()
-                    )
-                    current[idx] = next
-                    result = PresetRotationResult.Updated(next)
-                    prefs[Keys.SITE_PRESETS_JSON] = json.encodeToString(current)
-                }
+            if (idx < 0) return@editPresets null
+            val item = current[idx]
+            if (item.counter >= Spv2Spec.MAX_COUNTER) {
+                result = PresetRotationResult.LimitReached
+                return@editPresets null
             }
+            val next = item.copy(
+                counter = Spv2Spec.clampCounter(item.counter + 1),
+                updatedAtEpochMs = System.currentTimeMillis()
+            )
+            current[idx] = next
+            result = PresetRotationResult.Updated(next)
+            current
         }
         return result
     }
 
     suspend fun deletePreset(original: SitePreset) {
-        dataStore.edit { prefs ->
-            val current = decodePresets(readPresetJson(prefs, requireComplete = true), requireComplete = true)
+        editPresets { current ->
             // A rotation or rename can finish while the confirmation dialog is open.
-            val stored = current.firstOrNull { it.id == original.id } ?: return@edit
-            if (stored != original) throw IOException("Preset changed before deletion")
-            prefs[Keys.SITE_PRESETS_JSON] = json.encodeToString(current - stored)
+            val idx = current.indexOfFirst { it.id == original.id }
+            if (idx < 0) return@editPresets null
+            if (current[idx] != original) throw IOException("Preset changed before deletion")
+            current.removeAt(idx)
+            current
         }
     }
 
