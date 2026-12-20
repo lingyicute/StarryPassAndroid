@@ -291,9 +291,10 @@ fun PresetsScreen(
                                     }
                                 }
 
-                                Row(
+                                FlowRow(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     OutlinedButton(
                                         onClick = { onRotatePreset(preset) },
