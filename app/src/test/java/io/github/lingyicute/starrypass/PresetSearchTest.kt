@@ -17,6 +17,15 @@ class PresetSearchTest {
     private val search = PresetSearch(presets)
 
     @Test
+    fun `Unicode search decodes labels accepted beyond the IDNA 2003 character table`() {
+        // U+9FCC was assigned after Unicode 3.2. Domain storage allows it to round-trip.
+        val site = SitePreset(code = "work", autofillDomain = "login.xn--fk7a.example")
+        val search = PresetSearch(listOf(site))
+        assertSame(site, search.filter("\u9FCC.example").single())
+        assertSame(site, search.filter("xn--fk7a").single())
+    }
+
+    @Test
     fun `Greek sigma matches across word and query boundaries`() {
         val first = SitePreset(code = "ΟΣΑ")
         val second = SitePreset(code = "ος")

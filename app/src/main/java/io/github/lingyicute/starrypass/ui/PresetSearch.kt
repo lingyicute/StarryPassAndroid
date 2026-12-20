@@ -26,7 +26,9 @@ internal class PresetSearch(private val presets: List<SitePreset>) {
         private val pkg = preset.autofillPackage.searchKey()
         private val domain = preset.autofillDomain.searchKey()
         // The stored ASCII host stays authoritative; decode only for local search.
-        private val unicodeDomain = if (domain.contains("xn--")) IDN.toUnicode(domain).searchKey() else ""
+        private val unicodeDomain = if (domain.contains("xn--")) {
+            IDN.toUnicode(domain, IDN.ALLOW_UNASSIGNED).searchKey()
+        } else ""
 
         fun matches(key: String): Boolean = key in code || key in alias || key in pkg ||
             key in domain || key in unicodeDomain
