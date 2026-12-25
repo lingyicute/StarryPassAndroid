@@ -33,7 +33,7 @@ class SecureClipboardManager(context: Context) {
     private var clearJob: Job? = null
     private var lastCopiedSha256: ByteArray? = null
 
-    // Changes this manager makes itself are expected to echo through the listener once each.
+    // Copies this manager makes are expected to echo through the listener once each.
     private var ownChangesPending = 0
 
     // Tracks whether an external change cleared the clip while unreadable in the foreground.
@@ -199,8 +199,10 @@ class SecureClipboardManager(context: Context) {
         return ClipboardWipePolicy.shouldWipe(expectedSha256, clip != null, text, replacedByOther)
     }
 
+    // Not counted in ownChangesPending: a background wipe gets no callback on Android 10+,
+    // and a stale count would hide the next external change. A foreground echo arrives after
+    // resetTrackedCopy() and is ignored.
     private fun wipeSystemClipboard() {
-        ownChangesPending++
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 clipboard.clearPrimaryClip()
@@ -208,7 +210,7 @@ class SecureClipboardManager(context: Context) {
                 clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
             }
         } catch (_: Throwable) {
-            ownChangesPending--
+            // Nothing more can be done if the system refuses the write.
         }
     }
 }
