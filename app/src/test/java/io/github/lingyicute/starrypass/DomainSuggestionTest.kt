@@ -385,6 +385,14 @@ class DomainSuggestionTest {
     }
 
     @Test
+    fun `hosting platform in a package name is not suggested as the site code`() {
+        assertEquals("someone", PreferencesRepository.suggestCodeFromContext(null, "io.github.someone.reader"))
+        assertEquals("someone", PreferencesRepository.suggestCodeFromContext(null, "IO.GitLab.Someone"))
+        assertEquals("github", PreferencesRepository.suggestCodeFromContext(null, "io.github"))
+        assertEquals("github", PreferencesRepository.suggestCodeFromContext(null, "com.github.android"))
+    }
+
+    @Test
     fun `rejects multiple trailing dots while allowing a single FQDN root dot`() {
         assertEquals("example.com", PreferencesRepository.normalizeDomain("example.com."))
         assertEquals("", PreferencesRepository.normalizeDomain("example.com.."))

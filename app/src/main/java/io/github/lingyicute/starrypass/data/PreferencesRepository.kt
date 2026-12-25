@@ -686,8 +686,11 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
                 // such as `example.app` and `google.android.gms` start with the app identity.
                 val hasLeadingTld = rawParts.size >= 2 &&
                     (rawParts[0].length == 2 || rawParts[0] in PACKAGE_NOISE_SEGMENTS)
+                // Reverse-DNS form of a user-content host: `io.github.someone.app` names
+                // `someone`, not the hosting platform.
+                val userContent = rawParts.size >= 3 && "${rawParts[1]}.${rawParts[0]}" in USER_CONTENT_SUFFIXES
                 val meaningful = rawParts
-                    .drop(if (hasLeadingTld) 1 else 0)
+                    .drop(if (userContent) 2 else if (hasLeadingTld) 1 else 0)
                     .filterNot { it in PACKAGE_NOISE_SEGMENTS }
                 if (meaningful.isNotEmpty()) return meaningful.first()
             }
