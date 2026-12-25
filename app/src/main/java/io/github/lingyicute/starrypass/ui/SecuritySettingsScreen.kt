@@ -265,19 +265,22 @@ fun SecuritySettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = colorScheme.onSurfaceVariant
                 )
-                FilledTonalButton(
-                    onClick = {
-                        val intent = Intent(
-                            Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE,
-                            Uri.parse("package:${context.packageName}")
-                        )
-                        runCatching { context.startActivity(intent) }
-                            .onFailure {
-                                runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
-                            }
+                // The system closes this request at once when we are already the service.
+                if (!autofillEnabled) {
+                    FilledTonalButton(
+                        onClick = {
+                            val intent = Intent(
+                                Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE,
+                                Uri.parse("package:${context.packageName}")
+                            )
+                            runCatching { context.startActivity(intent) }
+                                .onFailure {
+                                    runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                                }
+                        }
+                    ) {
+                        Text(stringResource(R.string.settings_autofill_open_btn))
                     }
-                ) {
-                    Text(stringResource(R.string.settings_autofill_open_btn))
                 }
             }
 
