@@ -58,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -77,7 +78,14 @@ import io.github.lingyicute.starrypass.crypto.Spv2Spec
 import io.github.lingyicute.starrypass.crypto.Spv2Tier
 import io.github.lingyicute.starrypass.data.PreferencesRepository
 import io.github.lingyicute.starrypass.data.SitePreset
+import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
+
+// Keeps the snapshot a dialog was opened with, so stale edits are still rejected after recreation.
+private val PresetSnapshotSaver = Saver<SitePreset?, String>(
+    save = { preset -> preset?.let { Json.encodeToString(SitePreset.serializer(), it) } },
+    restore = { Json.decodeFromString(SitePreset.serializer(), it) }
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -91,9 +99,9 @@ fun PresetsScreen(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var editingPreset by remember { mutableStateOf<SitePreset?>(null) }
-    var showEditDialog by remember { mutableStateOf(false) }
-    var pendingDelete by remember { mutableStateOf<SitePreset?>(null) }
+    var editingPreset by rememberSaveable(stateSaver = PresetSnapshotSaver) { mutableStateOf<SitePreset?>(null) }
+    var showEditDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingDelete by rememberSaveable(stateSaver = PresetSnapshotSaver) { mutableStateOf<SitePreset?>(null) }
 
     val listState = rememberLazyListState()
     val search = remember(presets) { PresetSearch(presets) }
@@ -384,15 +392,15 @@ private fun PresetEditDialog(
     onConfirm: (SitePreset) -> Unit
 ) {
     val focusManager = LocalFocusManager.current
-    var code by remember { mutableStateOf(initial?.code ?: "") }
-    var alias by remember { mutableStateOf(initial?.alias ?: "") }
-    var length by remember { mutableIntStateOf(Spv2Spec.clampLength(initial?.length)) }
-    var mode by remember { mutableStateOf(initial?.mode ?: Spv2Mode.FULL) }
-    var counter by remember { mutableIntStateOf(Spv2Spec.clampCounter(initial?.counter)) }
+    var code by rememberSaveable { mutableStateOf(initial?.code ?: "") }
+    var alias by rememberSaveable { mutableStateOf(initial?.alias ?: "") }
+    var length by rememberSaveable { mutableIntStateOf(Spv2Spec.clampLength(initial?.length)) }
+    var mode by rememberSaveable { mutableStateOf(initial?.mode ?: Spv2Mode.FULL) }
+    var counter by rememberSaveable { mutableIntStateOf(Spv2Spec.clampCounter(initial?.counter)) }
     var counterText by remember(counter) { mutableStateOf(counter.toString()) }
-    var tier by remember { mutableStateOf(initial?.tier ?: Spv2Tier.STANDARD) }
-    var domain by remember { mutableStateOf(initial?.autofillDomain ?: "") }
-    var pkg by remember { mutableStateOf(initial?.autofillPackage ?: "") }
+    var tier by rememberSaveable { mutableStateOf(initial?.tier ?: Spv2Tier.STANDARD) }
+    var domain by rememberSaveable { mutableStateOf(initial?.autofillDomain ?: "") }
+    var pkg by rememberSaveable { mutableStateOf(initial?.autofillPackage ?: "") }
     val isCounterValid = parseRotationCounter(counterText) == counter
     // Saving under a code that another preset owns replaces that preset, silently discarding its
     // rotation counter; require the user to edit or delete the other entry explicitly instead.
