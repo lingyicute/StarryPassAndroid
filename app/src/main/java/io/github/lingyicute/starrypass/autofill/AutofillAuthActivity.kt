@@ -106,6 +106,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.IntentCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lingyicute.starrypass.R
@@ -153,12 +154,8 @@ class AutofillAuthActivity : FragmentActivity() {
         enableEdgeToEdge()
 
         val liveStructure: AssistStructure? = try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                intent.getParcelableExtra(AutofillManager.EXTRA_ASSIST_STRUCTURE, AssistStructure::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                intent.getParcelableExtra(AutofillManager.EXTRA_ASSIST_STRUCTURE)
-            }
+            // IntentCompat avoids the typed getter that can throw on Android 13.
+            IntentCompat.getParcelableExtra(intent, AutofillManager.EXTRA_ASSIST_STRUCTURE, AssistStructure::class.java)
         } catch (_: RuntimeException) {
             cancelAutofill()
             return
