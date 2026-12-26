@@ -643,16 +643,19 @@ class PreferencesRepository(private val dataStore: DataStore<Preferences>) {
                 if (s.indexOfAny(charArrayOf('[', ']', '*')) >= 0) return ""
                 if (s.length > 253) return ""
                 val labels = s.split('.')
-                if (labels.any { label ->
-                        label.isEmpty() ||
-                            label.length > 63 ||
-                            label.startsWith('-') ||
-                            label.endsWith('-') ||
-                            label.any { ch -> ch.code < 0x80 && ch !in 'a'..'z' && ch !in '0'..'9' && ch != '-' }
-                    }
-                ) {
-                    return ""
+                // Browsers accept `_` in subdomains; the registrable part (last two labels) cannot have it.
+                val invalidLabel = labels.withIndex().any { (index, label) ->
+                    val underscoreAllowed = index < labels.size - 2
+                    label.isEmpty() ||
+                        label.length > 63 ||
+                        label.startsWith('-') ||
+                        label.endsWith('-') ||
+                        label.any { ch ->
+                            ch.code < 0x80 && ch !in 'a'..'z' && ch !in '0'..'9' && ch != '-' &&
+                                !(ch == '_' && underscoreAllowed)
+                        }
                 }
+                if (invalidLabel) return ""
                 // A host whose final label is all ASCII digits must be a valid IPv4 literal (RFC 3696);
                 // this also prevents `www.010.0.0.1` or `www.1.2.3` from bypassing IPv4 checks after stripping `www.`.
                 if (labels.last().all { it in '0'..'9' } && !isValidIpv4Literal(s)) return ""

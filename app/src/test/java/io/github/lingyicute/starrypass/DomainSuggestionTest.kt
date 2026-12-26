@@ -203,6 +203,8 @@ class DomainSuggestionTest {
         assertEquals("", PreferencesRepository.normalizeDomain("bad!host.com"))
         assertEquals("", PreferencesRepository.normalizeDomain("example.com;work"))
         assertEquals("", PreferencesRepository.normalizeDomain("my_site.com"))
+        assertEquals("my_team.example.com", PreferencesRepository.normalizeDomain("https://my_team.example.com/login"))
+        assertEquals("example", PreferencesRepository.suggestCodeFromContext("my_team.example.com", "com.android.chrome"))
         assertEquals("", PreferencesRepository.normalizeDomain("github.com(2)"))
         // Browsers report IDN hosts in punycode, so a Unicode entry is stored in the same form.
         assertEquals("xn--mnchen-3ya.de", PreferencesRepository.normalizeDomain("https://mu\u0308nchen.de/login"))
